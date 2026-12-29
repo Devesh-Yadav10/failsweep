@@ -1,0 +1,17 @@
+{
+  "command": [
+    "go",
+    "test",
+    "-run",
+    "^{test}$",
+    "."
+  ],
+  "list": [
+    "go",
+    "test",
+    "-list",
+    ".",
+    "."
+  ],
+  "listMatch": "^Test"
+}

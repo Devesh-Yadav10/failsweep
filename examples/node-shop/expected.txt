@@ -1,0 +1,4 @@
+drop crash insert into orders_bad (item) values (?)
+error ignored-error select percent from coupons where code = ?
+error silent-loss insert into visits_bad (page) values (?)
+lost-reply crash commit insert into orders_bad (item) values (?)

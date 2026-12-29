@@ -1,0 +1,5 @@
+error hidden-error select ? from stock where item = ? and n > ?
+error ignored-error select percent from discounts where username = ?
+error silent-loss insert into audit_bad (what) values (?)
+lost-reply duplicate-write commit insert into charges_bad (username, amount) values (?)
+lost-reply duplicate-write copy "imports_bad" ( "name" ) from stdin binary

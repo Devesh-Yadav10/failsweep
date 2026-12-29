@@ -1,0 +1,15 @@
+name: Problem
+description: failsweep does not work as it should
+body:
+  - type: textarea
+    attributes:
+      label: What happened, and what did you expect?
+      description: The command and what failsweep printed. Remove anything private.
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Language, database driver and test tool
+  - type: input
+    attributes:
+      label: Operating system and failsweep version

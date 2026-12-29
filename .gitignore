@@ -1,0 +1,7 @@
+/failsweep
+/failsweep.exe
+/dist/
+.failsweep/
+node_modules/
+*.test
+*.test.exe
