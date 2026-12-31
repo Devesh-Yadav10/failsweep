@@ -164,7 +164,11 @@ func FindDatabase(given, dir string, env []string) (Database, error) {
 	}
 	for _, name := range envFiles {
 		vars := readEnvFile(filepath.Join(dir, name))
-		if d, ok := pick(vars); ok {
+		d, ok := pick(vars)
+		if !ok {
+			d, ok = pickHostPort(vars)
+		}
+		if ok {
 			d.From += " in " + name
 			d.vars = map[string]string{}
 			for _, kv := range vars {
@@ -215,6 +219,23 @@ func pick(env []string) (Database, bool) {
 		return all[i].name < all[j].name
 	})
 	return all[0].db, true
+}
+
+// pickHostPort recognizes only pairs whose variable names or DB_CONNECTION
+// identify Postgres, so a MySQL DB_HOST/DB_PORT pair does not win.
+func pickHostPort(env []string) (Database, bool) {
+	prefixes := []string{"PG", "POSTGRES_"}
+	switch strings.ToLower(lookup(env, "DB_CONNECTION")) {
+	case "pgsql", "postgres", "postgresql":
+		prefixes = append(prefixes, "DB_")
+	}
+	for _, prefix := range prefixes {
+		host, port := lookup(env, prefix+"HOST"), lookup(env, prefix+"PORT")
+		if host != "" && port != "" {
+			return Database{Host: host, Port: port, From: prefix + "HOST and " + prefix + "PORT"}, true
+		}
+	}
+	return Database{}, false
 }
 
 func lookup(env []string, name string) string {

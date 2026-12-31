@@ -38,7 +38,7 @@ In this order:
 2. variables that hold a Postgres address: first one with TEST in its name, then
    `DATABASE_URL`, then any other
 3. `PGHOST` and `PGPORT`
-4. the files `.env.test.local`, `.env.test`, `.env.testing`, `.env.local`, `.env`
+4. the files `.env.test.local`, `.env.test`, `.env.testing`, `.env.local`, `.env`: a Postgres URL first, then a Postgres host/port pair (PGHOST/PGPORT, POSTGRES_HOST/POSTGRES_PORT, or DB_HOST/DB_PORT with a Postgres DB_CONNECTION)
 5. `localhost:5432`
 
 For the tests, every variable that holds this address is changed to the address

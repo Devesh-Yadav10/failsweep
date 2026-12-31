@@ -76,6 +76,27 @@ func TestFindDatabase(t *testing.T) {
 	}
 }
 
+func TestFindDatabaseEnvHostPort(t *testing.T) {
+	for _, tc := range []struct {
+		file, want string
+	}{
+		{"DB_CONNECTION=pgsql\nDB_HOST=127.0.0.1\nDB_PORT=5433\nDB_DATABASE=shop\n", "127.0.0.1:5433 DB_HOST and DB_PORT in .env"},
+		{"DB_CONNECTION=mysql\nDB_HOST=127.0.0.1\nDB_PORT=5433\n", "localhost:5432 the usual address"},
+		{"DB_CONNECTION=postgres\nDB_HOST=127.0.0.1\nDB_PORT=5433\nDATABASE_URL=postgres://localhost:5434/shop\n", "localhost:5434 DATABASE_URL in .env"},
+		{"POSTGRES_HOST=localhost\nPOSTGRES_PORT=5438\n", "localhost:5438 POSTGRES_HOST and POSTGRES_PORT in .env"},
+		{"PGHOST=localhost\nPGPORT=5439\n", "localhost:5439 PGHOST and PGPORT in .env"},
+	} {
+		dir := t.TempDir()
+		if err := os.WriteFile(filepath.Join(dir, ".env"), []byte(tc.file), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		d, err := FindDatabase("", dir, nil)
+		if err != nil || d.String()+" "+d.From != tc.want {
+			t.Errorf("%q: got %s %s, %v; want %s", tc.file, d, d.From, err, tc.want)
+		}
+	}
+}
+
 func TestLocal(t *testing.T) {
 	for host, want := range map[string]bool{"localhost": true, "127.0.0.1": true, "::1": true, "/tmp": true, "db": false, "10.0.0.1": false, "db.example.com": false} {
 		if got := (Database{Host: host}).Local(); got != want {

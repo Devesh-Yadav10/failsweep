@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Find explicitly Postgres host and port pairs in .env files.
+
 ## 0.1.0 (2026-12-29)
 
 First version.
