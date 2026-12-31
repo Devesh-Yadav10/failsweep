@@ -38,12 +38,13 @@ type session struct {
 	portals    map[string][]sqltext.Statement
 	batch      int
 
-	mu      sync.Mutex
-	inTx    bool
-	queue   []pending
-	lost    *Call  // lost reply: from this call on, the client hears nothing
-	hung    bool   // hang: the client is left waiting
-	rewrite string // error: replace the error with this code
+	mu       sync.Mutex
+	inTx     bool
+	queue    []pending
+	lost     *Call  // lost reply: from this call on, the client hears nothing
+	hung     bool   // hang: the client is left waiting
+	sqlState string // SQLSTATE requested for the injected failure
+	rewrite  string // error: replace the error with this code
 }
 
 // begin records statements that the client sends together, and says whether
@@ -72,6 +73,7 @@ func (s *session) begin(sts []sqltext.Statement) ([]*Call, Fault) {
 			p.applied = true
 			c.Injected = t.Fault
 			fault = t.Fault
+			s.sqlState = t.SQLState
 		}
 		p.calls = append(p.calls, c)
 		calls = append(calls, c)
@@ -272,8 +274,11 @@ func (s *session) note(typ byte, body []byte) (out []byte, last bool) {
 	case 'E':
 		code := pgwire.ErrorCode(body)
 		if s.rewrite != "" && code == s.rewrite {
-			code = ErrorCode
-			out = pgwire.Frame('E', pgwire.ErrorBody("ERROR", ErrorCode, ErrorText))
+			code = s.sqlState
+			if code == "" || ErrorMessage(code) == "" {
+				code = ErrorCode
+			}
+			out = pgwire.Frame('E', pgwire.ErrorBody("ERROR", code, ErrorMessage(code)))
 			s.rewrite = ""
 		}
 		finish("", code)

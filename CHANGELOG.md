@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Choose a serialization failure or deadlock with `--error-code` and replay it.
+
 ## 0.2.0 (2026-12-31)
 
 - Color in the text report at a terminal, off with `NO_COLOR` or `--no-color`
