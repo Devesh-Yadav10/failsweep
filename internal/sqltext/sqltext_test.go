@@ -9,6 +9,9 @@ func TestShape(t *testing.T) {
 	for in, want := range map[string]string{
 		"SELECT * FROM users WHERE id = $1 AND name='O''Brien';":     "select * from users where id = ? and name=?",
 		"select a from t where id IN ($1, $2,$3) -- note\n limit 10": "select a from t where id in (?) limit ?",
+		"insert into t (a,b) VALUES($1,$2),($3,$4)":                  "insert into t (a,b) values(?)",
+		"insert into t (a,b) VALUES($1,$2),($3,$4),($5,$6)":          "insert into t (a,b) values(?)",
+		"insert into t values(default,$1),(default,$2) returning id": "insert into t values(default,?) returning id",
 		"INSERT INTO t (a,b) VALUES (1, 'x'), (2, 'y')":              "insert into t (a,b) values (?)",
 		"insert into t values (default, $1, $2), (default, $3, $4)":  "insert into t values (default, ?, ?)",
 		"insert into t values (now(), $1), ($2, now()) returning id": "insert into t values (now(), ?), (?, now()) returning id",

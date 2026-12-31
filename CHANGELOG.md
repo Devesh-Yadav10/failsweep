@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Give repeated VALUES rows the same shape even when VALUES has no following space.
+
 ## 0.1.0 (2026-12-29)
 
 First version.
