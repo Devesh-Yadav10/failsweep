@@ -1,21 +1,22 @@
 package main
 
 import (
+	"flag"
 	"fmt"
 	"io"
-	"strings"
 )
 
 // Only fixed command names and flags go into the scripts. Never read project
 // settings or start a sweep when a shell asks for completions.
-func completion(args []string, out io.Writer) (int, error) {
+func completion(args []string, out io.Writer, f *flag.FlagSet) (int, error) {
 	if len(args) != 1 {
 		return 0, fmt.Errorf("usage: failsweep completion bash|zsh|fish")
 	}
 	const commands = "init run replay accept show version help completion"
-	const flags = "allow-host budget config db dry-run env fail-on faults hangs json markdown max no-color only patience port test test-timeout help version"
+	flags := []string{"help", "version"}
+	f.VisitAll(func(option *flag.Flag) { flags = append(flags, option.Name) })
 	words := commands
-	for _, name := range strings.Fields(flags) {
+	for _, name := range flags {
 		words += " -" + name + " --" + name
 	}
 	switch args[0] {
@@ -25,7 +26,7 @@ func completion(args []string, out io.Writer) (int, error) {
 		fmt.Fprintf(out, "_failsweep() { compadd -- %s }\ncompdef _failsweep failsweep\n", words)
 	case "fish":
 		fmt.Fprintf(out, "complete -c failsweep -f -a '%s'\n", commands)
-		for _, name := range strings.Fields(flags) {
+		for _, name := range flags {
 			fmt.Fprintf(out, "complete -c failsweep -o %s -l %s\n", name, name)
 		}
 	default:

@@ -85,7 +85,7 @@ func dispatch(ctx context.Context, args []string, out, errs io.Writer) (int, err
 	}
 	switch verb {
 	case "completion":
-		return completion(args[1:], out)
+		return sweepTests(ctx, nil, out, errs, args[1:])
 	case "init":
 		return initProject(args[1:], out, errs)
 	case "accept":
@@ -95,14 +95,14 @@ func dispatch(ctx context.Context, args []string, out, errs io.Writer) (int, err
 	case "replay":
 		return replay(ctx, args[1:], out, errs)
 	case "run":
-		return sweepTests(ctx, args[1:], out, errs)
+		return sweepTests(ctx, args[1:], out, errs, nil)
 	case "version", "--version", "-version":
 		fmt.Fprintln(out, "failsweep", version())
 		return exitClean, nil
 	case "help":
 		args = []string{"-h"}
 	}
-	return sweepTests(ctx, args, out, errs)
+	return sweepTests(ctx, args, out, errs, nil)
 }
 
 // release is set when a release is built.
@@ -217,7 +217,7 @@ func prepare(o options) (*bench, error) {
 	return b, nil
 }
 
-func sweepTests(ctx context.Context, args []string, out, errs io.Writer) (int, error) {
+func sweepTests(ctx context.Context, args []string, out, errs io.Writer, complete []string) (int, error) {
 	f := newFlags("failsweep", errs)
 	f.Usage = func() { fmt.Fprint(errs, usage); f.PrintDefaults() }
 	var o options
@@ -236,6 +236,9 @@ func sweepTests(ctx context.Context, args []string, out, errs io.Writer) (int, e
 	jsonFile := f.String("json", "", "also write the result to this `file`")
 	markdown := f.String("markdown", "", "also write a summary to this `file`")
 	noColor := f.Bool("no-color", false, "do not color the output")
+	if complete != nil {
+		return completion(complete, out, f)
+	}
 	if err := f.Parse(args); err != nil {
 		return exitClean, helpOr(err)
 	}
