@@ -17,6 +17,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"math"
 	"net"
 	"os"
 	"os/exec"
@@ -235,7 +236,7 @@ func sweepTests(ctx context.Context, args []string, out, errs io.Writer) (int, e
 	if *failOn != "any" && *failOn != "serious" && *failOn != "never" {
 		return 0, fmt.Errorf("--fail-on must be any, serious or never, not %q", *failOn)
 	}
-	if *patience < 1 || *hangs < 0 || *most < 0 || *budget < 0 {
+	if !validWait(*patience, *longest) || *hangs < 0 || *most < 0 || *budget < 0 {
 		return 0, errors.New("--patience must be at least 1, and no limit may be negative")
 	}
 	faults, err := parseFaults(*which)
@@ -523,10 +524,16 @@ func accept(args []string, out, errs io.Writer) (int, error) {
 	return exitClean, nil
 }
 
+func validWait(patience float64, longest time.Duration) bool {
+	return patience >= 1 && !math.IsInf(patience, 0) && longest >= 0
+}
+
 func replay(ctx context.Context, args []string, out, errs io.Writer) (int, error) {
 	f := newFlags("failsweep replay ID", errs)
 	var o options
 	o.add(f)
+	patience := f.Float64("patience", 4, "a run is stuck after this many times its normal time, plus 15 seconds")
+	longest := f.Duration("test-timeout", 10*time.Minute, "limit for a normal run of one test")
 	noColor := f.Bool("no-color", false, "do not color the output")
 	id, err := flagsAnywhere(f, args)
 	if err != nil {
@@ -534,6 +541,9 @@ func replay(ctx context.Context, args []string, out, errs io.Writer) (int, error
 	}
 	if id == "" {
 		return 0, errors.New("use: failsweep replay ID")
+	}
+	if !validWait(*patience, *longest) {
+		return 0, errors.New("--patience must be at least 1, and no limit may be negative")
 	}
 	last, x, err := find(id)
 	if err != nil {
@@ -545,7 +555,7 @@ func replay(ctx context.Context, args []string, out, errs io.Writer) (int, error
 	}
 	defer b.proxy.Close()
 	text := newText(out, *noColor)
-	s := &sweep.Sweep{Command: last.Command, Env: b.env, Proxy: b.proxy, Patience: 4, Longest: 10 * time.Minute}
+	s := &sweep.Sweep{Command: last.Command, Env: b.env, Proxy: b.proxy, Patience: *patience, Longest: *longest}
 	got, err := s.Replay(ctx, x)
 	if err != nil {
 		return 0, err
