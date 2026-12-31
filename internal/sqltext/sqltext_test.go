@@ -9,6 +9,12 @@ func TestShape(t *testing.T) {
 	for in, want := range map[string]string{
 		"SELECT * FROM users WHERE id = $1 AND name='O''Brien';":     "select * from users where id = ? and name=?",
 		"select a from t where id IN ($1, $2,$3) -- note\n limit 10": "select a from t where id in (?) limit ?",
+		"insert into t (a,b) VALUES($1,$2),($3,$4)":                  "insert into t (a,b) values(?)",
+		"insert into t (a,b) VALUES($1,$2),($3,$4),($5,$6)":          "insert into t (a,b) values(?)",
+		"insert into t values(default,$1),(default,$2) returning id": "insert into t values(default,?) returning id",
+		"select get_values($1), ($2)":                                "select get_values(?), (?)",
+		"select values from t union values($1),($2)":                 "select values from t union values(?)",
+		`select "values(x), (x)"`:                                    `select "values(x), (x)"`,
 		"INSERT INTO t (a,b) VALUES (1, 'x'), (2, 'y')":              "insert into t (a,b) values (?)",
 		"insert into t values (default, $1, $2), (default, $3, $4)":  "insert into t values (default, ?, ?)",
 		"insert into t values (now(), $1), ($2, now()) returning id": "insert into t values (now(), ?), (?, now()) returning id",
@@ -26,6 +32,14 @@ func TestShape(t *testing.T) {
 		if len(got) != 1 || got[0].Shape != want {
 			t.Errorf("Parse(%q)\n got %q\nwant %q", in, got, want)
 		}
+	}
+}
+
+func TestSameRowsUsesEarliestValues(t *testing.T) {
+	got := sameRows("select values(?), (?) returning values (?)")
+	want := "select values(?) returning values (?)"
+	if got != want {
+		t.Errorf("sameRows() = %q, want %q", got, want)
 	}
 }
 

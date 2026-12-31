@@ -288,11 +288,37 @@ func isRandomHex(s string) bool {
 // sameRows turns "values (a), (a), (a)" into "values (a)", so that saving two
 // rows at once has the same shape as saving three.
 func sameRows(s string) string {
-	at := strings.Index(s, "values (")
+	at := -1
+	for from := 0; from < len(s); {
+		found := strings.Index(s[from:], "values")
+		quoted := strings.IndexByte(s[from:], '"')
+		if quoted >= 0 && (found < 0 || quoted < found) {
+			from += quoted + quoteEnd(s[from+quoted:], '"', false)
+			continue
+		}
+		if found < 0 {
+			return s
+		}
+		found += from
+		end := found + len("values")
+		if (found == 0 || !isWord(s[found-1])) && end < len(s) {
+			switch s[end] {
+			case '(':
+				at = end
+			case ' ':
+				if end+1 < len(s) && s[end+1] == '(' {
+					at = end + 1
+				}
+			}
+			if at >= 0 {
+				break
+			}
+		}
+		from = end
+	}
 	if at < 0 {
 		return s
 	}
-	at += len("values ")
 	first := group(s[at:])
 	if first == 0 {
 		return s
