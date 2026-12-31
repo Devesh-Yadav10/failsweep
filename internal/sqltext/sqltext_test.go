@@ -12,6 +12,7 @@ func TestShape(t *testing.T) {
 		"insert into t (a,b) VALUES($1,$2),($3,$4)":                  "insert into t (a,b) values(?)",
 		"insert into t (a,b) VALUES($1,$2),($3,$4),($5,$6)":          "insert into t (a,b) values(?)",
 		"insert into t values(default,$1),(default,$2) returning id": "insert into t values(default,?) returning id",
+		"select get_values($1), ($2)":                                "select get_values(?), (?)",
 		"INSERT INTO t (a,b) VALUES (1, 'x'), (2, 'y')":              "insert into t (a,b) values (?)",
 		"insert into t values (default, $1, $2), (default, $3, $4)":  "insert into t values (default, ?, ?)",
 		"insert into t values (now(), $1), ($2, now()) returning id": "insert into t values (now(), ?), (?, now()) returning id",
@@ -29,6 +30,14 @@ func TestShape(t *testing.T) {
 		if len(got) != 1 || got[0].Shape != want {
 			t.Errorf("Parse(%q)\n got %q\nwant %q", in, got, want)
 		}
+	}
+}
+
+func TestSameRowsUsesEarliestValues(t *testing.T) {
+	got := sameRows("select values(?), (?) returning values (?)")
+	want := "select values(?) returning values (?)"
+	if got != want {
+		t.Errorf("sameRows() = %q, want %q", got, want)
 	}
 }
 
