@@ -152,7 +152,7 @@ func judge(n normal, r Outcome, t Step) (Verdict, string) {
 		case "40P01":
 			cause = signDeadlock
 		}
-		told := r.Output.signs&cause != 0 || seen&signServer != 0
+		told := seen&cause != 0 || seen&signServer != 0
 		if t.Fault == pgproxy.Error && !told {
 			if r.Output.signs&signAborted == 0 {
 				return HiddenError, "the test failed, but nothing in its output mentions the database error"

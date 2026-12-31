@@ -151,6 +151,14 @@ func (s *session) fromClient(r *bufio.Reader) {
 		case 'Q': // Query: text with the values inside
 			sql, _, _ := pgwire.Text(body)
 			if calls, fault = s.begin(sqltext.Parse(sql)); fault == Error {
+				// The replacement query produces one error and no other replies.
+				// Keep the whole batch in the recording, but queue only its target.
+				for _, c := range calls {
+					if c.Injected == Error {
+						calls = []*Call{c}
+						break
+					}
+				}
 				out = pgwire.Frame('Q', []byte(badQuery+"\x00"))
 				s.failWith(badQueryCode)
 			}

@@ -251,3 +251,15 @@ func TestReplayKeepsSQLState(t *testing.T) {
 		}
 	}
 }
+
+func TestRetryableErrorInNormalOutput(t *testing.T) {
+	const sql = "select b from a"
+	for _, code := range []string{"40001", "40P01"} {
+		target := Step{Target: pgproxy.Target{Shape: sql, Nth: 1, Fault: pgproxy.Error}, Site: sql, Kind: sqltext.Read}
+		target.SQLState = code
+		baseline := outcome(true, "SQLSTATE "+code, sql)
+		if got, _ := judge(newNormal(baseline, baseline), outcome(false, "SQLSTATE "+code, sql), target); got != HiddenError {
+			t.Errorf("%s: got %v, want HiddenError", code, got)
+		}
+	}
+}

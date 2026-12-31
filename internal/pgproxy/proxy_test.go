@@ -252,3 +252,14 @@ func TestRetryableErrors(t *testing.T) {
 		}
 	}
 }
+
+func TestRetryableErrorLaterInBatch(t *testing.T) {
+	_, p, c := setup(t, &Target{Shape: insert, Nth: 1, Fault: Error, SQLState: "40P01"})
+	if got := c.Query("select 1; insert into a values (1); select 2"); got != "E40P01 Z" {
+		t.Fatal(got)
+	}
+	calls := p.Recording().Calls
+	if len(calls) != 3 || calls[0].Delivered || calls[0].ErrCode != "" || calls[1].Injected != Error || calls[1].ErrCode != "40P01" || !calls[1].Delivered || calls[2].Delivered {
+		t.Fatalf("unexpected recording: %+v", calls)
+	}
+}
