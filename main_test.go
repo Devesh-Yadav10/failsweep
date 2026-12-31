@@ -117,6 +117,10 @@ func TestWholeUse(t *testing.T) {
 	}
 
 	id := r.Findings[0].ID
+	expect(t, exitFindings, "THE ANSWER WAS LOST", "replay", id, "--patience", "8", "--test-timeout", "20m")
+	for _, args := range [][]string{{"--patience", "0"}, {"--patience", "NaN"}, {"--test-timeout", "-1s"}} {
+		expect(t, exitTrouble, "--patience must be at least 1, and no limit may be negative", append([]string{"replay", id}, args...)...)
+	}
 	expect(t, exitFindings, "THE ANSWER WAS LOST", "replay", id)
 	expect(t, exitTrouble, "why this is fine", "accept", id)
 	expect(t, exitTrouble, "no single finding", "accept", "ffffffff", "--reason", "x")

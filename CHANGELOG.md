@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Let replay set its own --patience and --test-timeout.
+
 ## 0.1.0 (2026-12-29)
 
 First version.
