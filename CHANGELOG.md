@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Print shell completions for Bash, Zsh and Fish with `failsweep completion`.
+
 ## 0.2.0 (2026-12-31)
 
 - Color in the text report at a terminal, off with `NO_COLOR` or `--no-color`

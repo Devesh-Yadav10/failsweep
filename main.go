@@ -52,6 +52,7 @@ It runs your own tests again and again, each time with one Postgres call failing
   failsweep replay ID              run one finding again and show every step
   failsweep accept ID --reason ""  a finding is fine: do not report it again
   failsweep show [ID]              print the last sweep, or one finding from it
+  failsweep completion SHELL       print completions for bash, zsh or fish
   failsweep version
 
 Flags:
@@ -83,6 +84,8 @@ func dispatch(ctx context.Context, args []string, out, errs io.Writer) (int, err
 		verb = args[0]
 	}
 	switch verb {
+	case "completion":
+		return completion(args[1:], out)
 	case "init":
 		return initProject(args[1:], out, errs)
 	case "accept":
