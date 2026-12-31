@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Sweep cursor reads with `FETCH` using the same faults as `SELECT`.
+
 ## 0.2.0 (2026-12-31)
 
 - Color in the text report at a terminal, off with `NO_COLOR` or `--no-color`
