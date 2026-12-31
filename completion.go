@@ -13,9 +13,9 @@ func completion(args []string, out io.Writer, f *flag.FlagSet) (int, error) {
 		return 0, fmt.Errorf("usage: failsweep completion bash|zsh|fish")
 	}
 	const commands = "init run replay accept show version help completion"
-	flags := []string{"help", "version"}
+	flags := []string{"help", "version", "reason"}
 	f.VisitAll(func(option *flag.Flag) { flags = append(flags, option.Name) })
-	words := commands
+	words := commands + " -h"
 	for _, name := range flags {
 		words += " -" + name + " --" + name
 	}
@@ -25,6 +25,7 @@ func completion(args []string, out io.Writer, f *flag.FlagSet) (int, error) {
 	case "zsh":
 		fmt.Fprintf(out, "_failsweep() { compadd -- %s }\ncompdef _failsweep failsweep\n", words)
 	case "fish":
+		fmt.Fprintln(out, "complete -c failsweep -s h")
 		fmt.Fprintf(out, "complete -c failsweep -f -a '%s'\n", commands)
 		for _, name := range flags {
 			fmt.Fprintf(out, "complete -c failsweep -o %s -l %s\n", name, name)

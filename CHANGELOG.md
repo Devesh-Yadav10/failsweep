@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Print shell completions for Bash, Zsh and Fish with `failsweep completion`.
+- Print shell completions for Bash, Zsh and Fish with `failsweep completion SHELL`.
 
 ## 0.2.0 (2026-12-31)
 
