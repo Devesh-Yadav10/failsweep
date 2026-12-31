@@ -41,6 +41,8 @@ In this order:
 4. the files `.env.test.local`, `.env.test`, `.env.testing`, `.env.local`, `.env`
 5. `localhost:5432`
 
+In .env files, known `${NAME}` references expand from the environment (which takes priority) or file values; single-quoted values and unknown references stay literal.
+
 For the tests, every variable that holds this address is changed to the address
 of failsweep. So are pairs such as `DB_HOST` and `DB_PORT`, and `PGHOST` and
 `PGPORT`. Your files are never changed.

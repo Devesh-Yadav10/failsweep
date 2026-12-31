@@ -76,6 +76,33 @@ func TestFindDatabase(t *testing.T) {
 	}
 }
 
+func TestFindDatabaseExpandsEnvFile(t *testing.T) {
+	for _, tc := range []struct {
+		file      string
+		env       []string
+		port, url string
+	}{
+		{"DB_PORT=5433\nDATABASE_URL=postgres://me:secret@localhost:${DB_PORT}/shop\n", nil, "5433", "postgres://me:secret@127.0.0.1:7000/shop"},
+		{"DB_PORT=5433\nDATABASE_URL=postgres://me:secret@localhost:${DB_PORT}/shop\n", []string{"DB_PORT=5444"}, "5444", "postgres://me:secret@127.0.0.1:7000/shop"},
+		{"DB_PORT=5433\nDATABASE_URL='postgres://me:${PASSWORD}@localhost:${DB_PORT}/shop'\n", []string{"PASSWORD=hidden"}, "${DB_PORT}", "postgres://me:${PASSWORD}@127.0.0.1:7000/shop"},
+		{"DB_PORT=5433\nDATABASE_URL=postgres://me:pa$$${UNKNOWN}@localhost:${DB_PORT}/shop\n", nil, "5433", "postgres://me:pa$$${UNKNOWN}@127.0.0.1:7000/shop"},
+		{"DATABASE_URL=\"postgres://localhost:${DB_PORT}/shop\"\nDB_PORT=5433\n", nil, "5433", "postgres://127.0.0.1:7000/shop"},
+	} {
+		dir := t.TempDir()
+		if err := os.WriteFile(filepath.Join(dir, ".env"), []byte(tc.file), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		d, err := FindDatabase("", dir, tc.env)
+		if err != nil || d.Port != tc.port {
+			t.Errorf("%q: got %s, %v; want port %s", tc.file, d, err, tc.port)
+		}
+		env, _ := d.Redirect(tc.env, proxy, nil)
+		if got := lookup(env, "DATABASE_URL"); got != tc.url {
+			t.Errorf("redirect = %q, want %q", got, tc.url)
+		}
+	}
+}
+
 func TestLocal(t *testing.T) {
 	for host, want := range map[string]bool{"localhost": true, "127.0.0.1": true, "::1": true, "/tmp": true, "db": false, "10.0.0.1": false, "db.example.com": false} {
 		if got := (Database{Host: host}).Local(); got != want {

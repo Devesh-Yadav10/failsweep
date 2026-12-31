@@ -163,7 +163,7 @@ func FindDatabase(given, dir string, env []string) (Database, error) {
 		return d, nil
 	}
 	for _, name := range envFiles {
-		vars := readEnvFile(filepath.Join(dir, name))
+		vars := readEnvFile(filepath.Join(dir, name), env)
 		if d, ok := pick(vars); ok {
 			d.From += " in " + name
 			d.vars = map[string]string{}
@@ -227,20 +227,29 @@ func lookup(env []string, name string) string {
 	return value
 }
 
-func readEnvFile(path string) []string {
+var envReference = regexp.MustCompile(`\$\{[A-Za-z_][A-Za-z0-9_]*\}`)
+
+func readEnvFile(path string, env []string) []string {
 	f, err := os.Open(path)
 	if err != nil {
 		return nil
 	}
 	defer f.Close()
-	var out []string
+	type entry struct {
+		key, value string
+		literal    bool
+	}
+	var entries []entry
+	values := map[string]string{}
 	for sc := bufio.NewScanner(f); sc.Scan(); {
 		line := strings.TrimPrefix(strings.TrimSpace(sc.Text()), "export ")
 		k, v, ok := strings.Cut(line, "=")
 		if !ok || strings.HasPrefix(line, "#") {
 			continue
 		}
+		k = strings.TrimSpace(k)
 		v = strings.TrimSpace(v)
+		literal := strings.HasPrefix(v, "'")
 		if len(v) > 1 && (v[0] == '"' || v[0] == '\'') {
 			if end := strings.IndexByte(v[1:], v[0]); end >= 0 {
 				v = v[1 : end+1]
@@ -248,7 +257,27 @@ func readEnvFile(path string) []string {
 		} else if i := strings.Index(v, " #"); i >= 0 {
 			v = strings.TrimSpace(v[:i])
 		}
-		out = append(out, strings.TrimSpace(k)+"="+v)
+		entries = append(entries, entry{k, v, literal})
+		values[k] = v
+	}
+	// The environment wins, including explicitly empty values. Read all the
+	// file entries first so a reference can name a later entry.
+	for _, kv := range env {
+		k, v, _ := strings.Cut(kv, "=")
+		values[k] = v
+	}
+	var out []string
+	for _, e := range entries {
+		v := e.value
+		if !e.literal {
+			v = envReference.ReplaceAllStringFunc(v, func(ref string) string {
+				if replacement, ok := values[ref[2:len(ref)-1]]; ok {
+					return replacement
+				}
+				return ref
+			})
+		}
+		out = append(out, e.key+"="+v)
 	}
 	return out
 }
