@@ -291,6 +291,11 @@ func sameRows(s string) string {
 	at := -1
 	for from := 0; from < len(s); {
 		found := strings.Index(s[from:], "values")
+		quoted := strings.IndexByte(s[from:], '"')
+		if quoted >= 0 && (found < 0 || quoted < found) {
+			from += quoted + quoteEnd(s[from+quoted:], '"', false)
+			continue
+		}
 		if found < 0 {
 			return s
 		}
@@ -298,10 +303,12 @@ func sameRows(s string) string {
 		end := found + len("values")
 		if (found == 0 || !isWord(s[found-1])) && end < len(s) {
 			switch s[end] {
-			case ' ':
-				at = end + 1
 			case '(':
 				at = end
+			case ' ':
+				if end+1 < len(s) && s[end+1] == '(' {
+					at = end + 1
+				}
 			}
 			if at >= 0 {
 				break

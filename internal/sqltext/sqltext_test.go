@@ -13,6 +13,8 @@ func TestShape(t *testing.T) {
 		"insert into t (a,b) VALUES($1,$2),($3,$4),($5,$6)":          "insert into t (a,b) values(?)",
 		"insert into t values(default,$1),(default,$2) returning id": "insert into t values(default,?) returning id",
 		"select get_values($1), ($2)":                                "select get_values(?), (?)",
+		"select values from t union values($1),($2)":                 "select values from t union values(?)",
+		`select "values(x), (x)"`:                                    `select "values(x), (x)"`,
 		"INSERT INTO t (a,b) VALUES (1, 'x'), (2, 'y')":              "insert into t (a,b) values (?)",
 		"insert into t values (default, $1, $2), (default, $3, $4)":  "insert into t values (default, ?, ?)",
 		"insert into t values (now(), $1), ($2, now()) returning id": "insert into t values (now(), ?), (?, now()) returning id",
