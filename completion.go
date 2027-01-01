@@ -14,21 +14,30 @@ func completion(args []string, out io.Writer, f *flag.FlagSet) (int, error) {
 	}
 	const commands = "init run replay accept show version help completion"
 	const help = "-h -help --help"
-	flags := func(names ...string) string {
+	flags := func(set *flag.FlagSet) string {
 		words := help
-		for _, name := range names {
-			words += " -" + name + " --" + name
-		}
+		set.VisitAll(func(option *flag.Flag) {
+			words += " -" + option.Name + " --" + option.Name
+		})
 		return words
 	}
-	var names []string
-	f.VisitAll(func(option *flag.Flag) { names = append(names, option.Name) })
-	sweep := flags(names...)
+	sweep := flags(f)
+	flagSet := func(register func(*flag.FlagSet)) string {
+		set := newFlags("failsweep", io.Discard)
+		register(set)
+		return flags(set)
+	}
+	acceptFlags := flagSet(func(set *flag.FlagSet) { addAcceptFlags(set) })
+	showFlags := flagSet(func(set *flag.FlagSet) { addShowFlags(set) })
+	replayFlags := flagSet(func(set *flag.FlagSet) {
+		var o options
+		addReplayFlags(set, &o)
+	})
 	type group struct{ verb, words string }
 	groups := []group{
-		{"accept", flags("config", "reason")},
-		{"show", flags("no-color")},
-		{"replay", flags("config", "db", "port", "env", "allow-host", "patience", "test-timeout", "no-color")},
+		{"accept", acceptFlags},
+		{"show", showFlags},
+		{"replay", replayFlags},
 		{"init", help},
 		{"completion", "bash zsh fish"},
 	}
@@ -39,8 +48,17 @@ func completion(args []string, out io.Writer, f *flag.FlagSet) (int, error) {
 		fmt.Fprintln(out, "_failsweep() {")
 		fmt.Fprintln(out, "  local first choices")
 		if bash {
+			fmt.Fprintln(out, "  local i")
+			fmt.Fprintln(out, "  for ((i=1; i<COMP_CWORD; i++)); do [[ ${COMP_WORDS[i]} == -- ]] && return; done")
+			fmt.Fprintln(out, "  if (( COMP_CWORD > 1 )) && [[ ${COMP_WORDS[COMP_CWORD-1]} == --config || ${COMP_WORDS[COMP_CWORD-1]} == -config ]]; then")
+			fmt.Fprintln(out, `    mapfile -t COMPREPLY < <(compgen -f -- "${COMP_WORDS[COMP_CWORD]}")`)
+			fmt.Fprintln(out, "    return")
+			fmt.Fprintln(out, "  fi")
 			fmt.Fprintln(out, "  if (( COMP_CWORD == 1 )); then first=root; else first=${COMP_WORDS[1]}; fi")
 		} else {
+			fmt.Fprintln(out, "  local i")
+			fmt.Fprintln(out, "  for ((i=2; i<CURRENT; i++)); do [[ ${words[i]} == -- ]] && return; done")
+			fmt.Fprintln(out, "  if (( CURRENT > 2 )) && [[ ${words[CURRENT-1]} == --config || ${words[CURRENT-1]} == -config ]]; then _files; return; fi")
 			fmt.Fprintln(out, "  if (( CURRENT == 2 )); then first=root; else first=${words[2]}; fi")
 		}
 		fmt.Fprintln(out, "  case \"$first\" in")
@@ -60,20 +78,39 @@ func completion(args []string, out io.Writer, f *flag.FlagSet) (int, error) {
 		}
 	case "fish":
 		fmt.Fprintln(out, "complete -c failsweep -f")
-		fmt.Fprintf(out, "complete -c failsweep -n 'test (count (commandline -opc)) -eq 1' -a '%s'\n", commands)
+		fmt.Fprintln(out, "function __failsweep_words")
+		fmt.Fprintln(out, "  commandline --current-process --tokens-expanded --cut-at-cursor")
+		fmt.Fprintln(out, "end")
+		fmt.Fprintln(out, "function __failsweep_has_separator")
+		fmt.Fprintln(out, "  contains -- -- (__failsweep_words)")
+		fmt.Fprintln(out, "end")
+		fmt.Fprintln(out, "function __failsweep_sweep_position")
+		fmt.Fprintln(out, "  set -l words (__failsweep_words)")
+		fmt.Fprintln(out, "  __failsweep_has_separator; and return 1")
+		fmt.Fprintln(out, "  test (count $words) -eq 1; or test \"$words[2]\" = run; or string match -q -- \"-*\" \"$words[2]\"")
+		fmt.Fprintln(out, "end")
+		fmt.Fprintln(out, "function __failsweep_command_is")
+		fmt.Fprintln(out, "  set -l words (__failsweep_words)")
+		fmt.Fprintln(out, "  not __failsweep_has_separator; and test (count $words) -ge 2; and test \"$words[2]\" = $argv[1]")
+		fmt.Fprintln(out, "end")
+		fmt.Fprintf(out, "complete -c failsweep -n 'not __failsweep_has_separator; and test (count (__failsweep_words)) -eq 1' -a '%s'\n", commands)
 		emit := func(condition, words string) {
 			for _, word := range strings.Fields(words) {
 				if word == "-h" {
 					fmt.Fprintf(out, "complete -c failsweep -n '%s' -s h\n", condition)
 				} else if name, ok := strings.CutPrefix(word, "--"); ok {
-					fmt.Fprintf(out, "complete -c failsweep -n '%s' -o %s -l %s\n", condition, name, name)
+					args := ""
+					if name == "config" {
+						args = " -r -F"
+					}
+					fmt.Fprintf(out, "complete -c failsweep -n '%s' -o %s -l %s%s\n", condition, name, name, args)
 				}
 			}
 		}
-		emit("test (count (commandline -opc)) -eq 1", "--version")
-		emit("test (count (commandline -opc)) -eq 1; or test (commandline -opc)[2] = run; or string match -q -- \"-*\" (commandline -opc)[2]", sweep)
+		emit("__failsweep_sweep_position", "--version")
+		emit("__failsweep_sweep_position", sweep)
 		for _, g := range groups {
-			condition := "test (count (commandline -opc)) -ge 2; and test (commandline -opc)[2] = " + g.verb
+			condition := "__failsweep_command_is " + g.verb
 			if g.verb == "completion" {
 				fmt.Fprintf(out, "complete -c failsweep -n '%s' -a '%s'\n", condition, g.words)
 			} else {

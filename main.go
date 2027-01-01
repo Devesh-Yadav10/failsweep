@@ -139,6 +139,31 @@ func (o *options) add(f *flag.FlagSet) {
 	f.Var(&o.hosts, "allow-host", "allow a test database on this `host`; without it, only databases on this computer are allowed")
 }
 
+func addShowFlags(f *flag.FlagSet) *bool {
+	return f.Bool("no-color", false, "do not color the output")
+}
+
+func addAcceptFlags(f *flag.FlagSet) (*string, *string) {
+	file := f.String("config", settings.FileName, "settings `file`")
+	reason := f.String("reason", "", "why this finding is fine")
+	return file, reason
+}
+
+type replayFlagValues struct {
+	patience *float64
+	longest  *time.Duration
+	noColor  *bool
+}
+
+func addReplayFlags(f *flag.FlagSet, o *options) replayFlagValues {
+	o.add(f)
+	return replayFlagValues{
+		patience: f.Float64("patience", 4, "a run is stuck after this many times its normal time, plus 15 seconds"),
+		longest:  f.Duration("test-timeout", 10*time.Minute, "limit for a normal run of one test"),
+		noColor:  f.Bool("no-color", false, "do not color the output"),
+	}
+}
+
 func newFlags(name string, errs io.Writer) *flag.FlagSet {
 	f := flag.NewFlagSet(name, flag.ContinueOnError)
 	f.SetOutput(errs)
@@ -513,7 +538,7 @@ func find(id string) (*sweep.Report, sweep.Finding, error) {
 // show prints the last sweep, or one finding from it.
 func show(args []string, out, errs io.Writer) (int, error) {
 	f := newFlags("failsweep show ID", errs)
-	noColor := f.Bool("no-color", false, "do not color the output")
+	noColor := addShowFlags(f)
 	id, err := flagsAnywhere(f, args)
 	if err != nil {
 		return exitClean, err
@@ -554,8 +579,7 @@ func flagsAnywhere(f *flag.FlagSet, args []string) (string, error) {
 
 func accept(args []string, out, errs io.Writer) (int, error) {
 	f := newFlags("failsweep accept ID", errs)
-	file := f.String("config", settings.FileName, "settings `file`")
-	reason := f.String("reason", "", "why this finding is fine")
+	file, reason := addAcceptFlags(f)
 	id, err := flagsAnywhere(f, args)
 	if err != nil {
 		return exitClean, err
@@ -595,10 +619,7 @@ func validWait(patience float64, longest time.Duration) bool {
 func replay(ctx context.Context, args []string, out, errs io.Writer) (int, error) {
 	f := newFlags("failsweep replay ID", errs)
 	var o options
-	o.add(f)
-	patience := f.Float64("patience", 4, "a run is stuck after this many times its normal time, plus 15 seconds")
-	longest := f.Duration("test-timeout", 10*time.Minute, "limit for a normal run of one test")
-	noColor := f.Bool("no-color", false, "do not color the output")
+	flags := addReplayFlags(f, &o)
 	id, err := flagsAnywhere(f, args)
 	if err != nil {
 		return exitClean, err
@@ -606,7 +627,7 @@ func replay(ctx context.Context, args []string, out, errs io.Writer) (int, error
 	if id == "" {
 		return 0, errors.New("use: failsweep replay ID")
 	}
-	if !validWait(*patience, *longest) {
+	if !validWait(*flags.patience, *flags.longest) {
 		return 0, errors.New("--patience must be at least 1, and no limit may be negative")
 	}
 	last, x, err := find(id)
@@ -618,8 +639,8 @@ func replay(ctx context.Context, args []string, out, errs io.Writer) (int, error
 		return 0, err
 	}
 	defer b.proxy.Close()
-	text := newText(out, *noColor)
-	s := &sweep.Sweep{Command: last.Command, Env: b.env, Proxy: b.proxy, Patience: *patience, Longest: *longest}
+	text := newText(out, *flags.noColor)
+	s := &sweep.Sweep{Command: last.Command, Env: b.env, Proxy: b.proxy, Patience: *flags.patience, Longest: *flags.longest}
 	got, err := s.Replay(ctx, x)
 	if err != nil {
 		return 0, err

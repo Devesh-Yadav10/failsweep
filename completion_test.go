@@ -15,6 +15,9 @@ func TestCompletion(t *testing.T) {
 	if err := os.WriteFile("failsweep.json", []byte("{"), 0600); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.WriteFile("completion-config.json", nil, 0600); err != nil {
+		t.Fatal(err)
+	}
 	var help bytes.Buffer
 	run([]string{"--help"}, io.Discard, &help)
 	flags := regexp.MustCompile(`(?m)^  -([a-z-]+)`).FindAllStringSubmatch(help.String(), -1)
@@ -28,18 +31,25 @@ func TestCompletion(t *testing.T) {
 		}
 		if shell == "fish" {
 			for _, line := range strings.Split(out.String(), "\n") {
-				if strings.Contains(line, "-l reason") && !strings.Contains(line, "[2] = accept'") {
+				if strings.Contains(line, "-l reason") && !strings.Contains(line, "__failsweep_command_is accept") {
 					t.Error(line)
 				}
-				if strings.Contains(line, "-l version") && !strings.Contains(line, "-eq 1'") {
+				if strings.Contains(line, "-l version") && !strings.Contains(line, "__failsweep_sweep_position") {
 					t.Error(line)
 				}
 			}
 			if !strings.Contains(out.String(), "-o reason -l reason") || !strings.Contains(out.String(), "-o version -l version") {
 				t.Error("missing scoped Fish flags")
 			}
+			if strings.Contains(out.String(), "commandline -o") || !strings.Contains(out.String(), "--tokens-expanded") || !strings.Contains(out.String(), "__failsweep_has_separator") {
+				t.Error("Fish completion does not use current token and separator helpers")
+			}
+			if !strings.Contains(out.String(), "-o config -l config -r -F") {
+				t.Error("Fish config option does not complete filenames")
+			}
 		} else {
 			checkShellChoices(t, shell, out.String())
+			checkShellSeparatorAndConfig(t, shell, out.String())
 		}
 		script := " " + strings.Join(strings.Fields(strings.ReplaceAll(out.String(), "'", " ")), " ") + " "
 		check := func(word string) {
@@ -71,6 +81,51 @@ func TestCompletion(t *testing.T) {
 		if run(args, io.Discard, io.Discard) != exitTrouble {
 			t.Errorf("accepted %v", args)
 		}
+	}
+}
+
+func checkShellSeparatorAndConfig(t *testing.T, shell, script string) {
+	t.Helper()
+	path, err := exec.LookPath(shell)
+	if err != nil {
+		t.Logf("%s unavailable", shell)
+		return
+	}
+	var input string
+	if shell == "bash" {
+		input = script + `
+COMP_WORDS=(failsweep run -- "")
+COMP_CWORD=3
+_failsweep
+printf 'separator:%s\n' "${COMPREPLY[@]}"
+COMP_WORDS=(failsweep run --config completion)
+COMP_CWORD=3
+_failsweep
+printf 'config:%s\n' "${COMPREPLY[@]}"
+`
+	} else {
+		input = "compdef() { :; }\ncompadd() { shift; printf '%s\\n' \"$@\"; }\n_files() { print -r -- completion-config.json; }\n" + script + `
+words=(failsweep run -- "")
+CURRENT=4
+_failsweep
+print 'separator:'
+words=(failsweep run --config completion)
+CURRENT=4
+_failsweep
+print 'config:'
+`
+	}
+	cmd := exec.Command(path, "-c", input)
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("%s: %v: %s", shell, err, out)
+	}
+	text := string(out)
+	if strings.Contains(text, "--budget") {
+		t.Errorf("%s offered flags after --: %s", shell, text)
+	}
+	if !strings.Contains(text, "completion-config.json") {
+		t.Errorf("%s did not complete config filenames: %s", shell, text)
 	}
 }
 
